@@ -1,0 +1,21 @@
+name: eeg-diffusion
+channels:
+  - conda-forge
+dependencies:
+  - python=3.11
+  - pip
+  - pip:
+      - torch==2.12.1
+      - braindecode==1.5.2
+      - moabb==1.5.0
+      - mne==1.12.1
+      - pyriemann==0.11
+      - scikit-learn==1.9.0
+      - scipy==1.17.1
+      - numpy==2.4.6
+      - skorch==1.4.0
+      - statsmodels==0.14.6
+      - pandas==3.0.3
+      - matplotlib
+      - tqdm
+      - pytest

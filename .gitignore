@@ -1,0 +1,22 @@
+# graft's local graph cache — regenerable, not committed (run `graft build`).
+graft/
+
+# External data and derived artifacts are intentionally not part of the public
+# functions-only repository. They are regenerated from the dataset and scripts.
+data/
+results/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.agents/
+
+# Historical paper-only utilities; the public artifact contains only the
+# reusable framework runner, reports, figures and invariants listed in README.
+scripts/make_final_ablation_figure.py
+scripts/make_workflow.py
+scripts/run_csp_windowed_ablation.py
+scripts/run_deepconvnet_lr1e3_wd0.sh
+scripts/stage_paper_assets.py
+scripts/sweep_stability.py
+skills-lock.json
+.ignore
