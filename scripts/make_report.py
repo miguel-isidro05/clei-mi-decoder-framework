@@ -6,6 +6,7 @@ report under ``results/report``. Safe to run while a sweep is still in progress.
 
 from __future__ import annotations
 
+import argparse
 import sys
 from pathlib import Path
 
@@ -47,12 +48,19 @@ def main() -> None:
             print(summ.to_string())
             summ.to_csv(REPORT / f"summary_{protocol}_{tag}.csv")
             for model, scores in present.groupby("model"):
-                low, high = bootstrap_mean_ci(scores["acc"].to_numpy())
+                subject_scores = scores["acc"].to_numpy()
+                # A one-subject smoke run is valid for checking the execution
+                # path but cannot support a subject-level bootstrap interval.
+                # Preserve the report rather than making smoke validation fail.
+                if len(subject_scores) >= 2:
+                    low, high = bootstrap_mean_ci(subject_scores)
+                else:
+                    low, high = float("nan"), float("nan")
                 ci_rows.append({
                     "protocol": protocol,
                     "sliding": bool(sliding),
                     "model": model,
-                    "mean_accuracy": scores["acc"].mean(),
+                    "mean_accuracy": subject_scores.mean(),
                     "ci95_low": low,
                     "ci95_high": high,
                     "n_subjects": scores["subject"].nunique(),
@@ -115,4 +123,7 @@ def main() -> None:
 
 
 if __name__ == "__main__":
+    argparse.ArgumentParser(
+        description="Aggregate existing result cells into tables, figures and statistics."
+    ).parse_args()
     main()
