@@ -13,6 +13,7 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 from sklearn.metrics import auc, roc_curve  # noqa: E402
 
+from .aggregate import per_subject_results_table  # noqa: E402
 from .config import MODELS  # noqa: E402
 from .metrics import confusion  # noqa: E402
 
@@ -210,10 +211,10 @@ def training_curves(history: dict[str, list[float]], out: Path, title: str) -> N
 
 
 def latex_summary_table(df: pd.DataFrame, protocol: str, sliding: bool = True) -> str:
-    """Held-out-test mean +/- SD accuracy and kappa as a LaTeX tabular."""
+    """Test mean +/- SD accuracy and kappa as a LaTeX tabular."""
     sub = df[(df["protocol"] == protocol) & (df["sliding"] == sliding)]
     lines = [r"\begin{tabular}{lcc}", r"\hline",
-             r"Model & Held-out test accuracy & Held-out test $\kappa$ \\", r"\hline"]
+             r"Model & Test accuracy & Test $\kappa$ \\", r"\hline"]
     for m in _ORDER:
         s = sub[sub["model"] == m]
         if not len(s):
@@ -222,5 +223,43 @@ def latex_summary_table(df: pd.DataFrame, protocol: str, sliding: bool = True) -
             f"{m} & {s['acc'].mean():.3f} $\\pm$ {s['acc'].std():.3f} "
             f"& {s['kappa'].mean():.3f} $\\pm$ {s['kappa'].std():.3f} \\\\"
         )
+    lines += [r"\hline", r"\end{tabular}"]
+    return "\n".join(lines)
+
+
+def latex_per_subject_table(
+    df: pd.DataFrame, protocol: str, sliding: bool = True
+) -> str:
+    """Per-subject accuracy and kappa in the configured public-model order."""
+    sub = df[(df["protocol"] == protocol) & (df["sliding"] == sliding)]
+    rows = per_subject_results_table(df, protocol, sliding)
+    models = [model for model in _ORDER if model in set(sub["model"])]
+    header = ["Subject"]
+    alignment = ["l"]
+    for model in models:
+        header.extend([f"{model} Acc.", f"{model} $\\kappa$"])
+        alignment.extend(["c", "c"])
+    lines = [
+        r"\begin{tabular}{" + "".join(alignment) + "}",
+        r"\hline",
+        " & ".join(header) + r" \\",
+        r"\hline",
+    ]
+    for subject in rows.index:
+        values = [str(subject)]
+        for model in models:
+            acc = rows.loc[subject, f"{model}_acc"]
+            acc_sd = rows.loc[subject, f"{model}_acc_sd"]
+            kappa = rows.loc[subject, f"{model}_kappa"]
+            kappa_sd = rows.loc[subject, f"{model}_kappa_sd"]
+            values.append(
+                f"{acc:.3f} $\\pm$ {acc_sd:.3f}"
+                if pd.notna(acc_sd) else f"{acc:.3f}"
+            )
+            values.append(
+                f"{kappa:.3f} $\\pm$ {kappa_sd:.3f}"
+                if pd.notna(kappa_sd) else f"{kappa:.3f}"
+            )
+        lines.append(" & ".join(values) + r" \\")
     lines += [r"\hline", r"\end{tabular}"]
     return "\n".join(lines)

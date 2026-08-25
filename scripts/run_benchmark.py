@@ -21,7 +21,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from src.config import DEEP_MODELS, MODELS, RESULTS_DIR, SEED, SUBJECTS  # noqa: E402
+from src.config import DATA_DIR, DEEP_MODELS, MODELS, RESULTS_DIR, SEED, SUBJECTS  # noqa: E402
 from src.data import load_all_subjects  # noqa: E402
 from src.evaluation import (  # noqa: E402
     run_loso,
@@ -67,6 +67,7 @@ def save_cell(path: Path, fr, *, seed: int, device: str, sliding: bool) -> None:
                 "device": str(device),
                 "sliding": bool(sliding),
                 "metrics": fr.metrics,
+                "fold_metrics": fr.fold_metrics,
                 "y_true": fr.y_true.tolist(),
                 "y_pred": fr.y_pred.tolist(),
                 "y_score": None if fr.y_score is None else fr.y_score.tolist(),
@@ -76,10 +77,67 @@ def save_cell(path: Path, fr, *, seed: int, device: str, sliding: bool) -> None:
     )
 
 
+def write_run_manifest(
+    out_dir: Path,
+    *,
+    protocol: str,
+    sliding: bool,
+    models: list[str],
+    subjects: list[str],
+    seed: int,
+    device: str,
+) -> None:
+    """Record the fixed inputs needed to reproduce a set of result cells."""
+    manifest_path = out_dir.parent / "run_manifest.json"
+    if manifest_path.exists():
+        manifest = json.loads(manifest_path.read_text())
+    else:
+        manifest = {"schema_version": 1, "runs": {}}
+    tag = "slideON" if sliding else "slideOFF"
+    manifest["runs"][f"{protocol}__{tag}"] = {
+        "seed": int(seed),
+        "device": str(device),
+        "models": list(models),
+        "subjects": list(subjects),
+        "data_dir": str(DATA_DIR),
+    }
+    manifest_path.write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n")
+
+
+def validate_resume_seed(out_dir: Path, seed: int) -> None:
+    """Reject resumptions that would mix cells created with different seeds."""
+    mismatched_cells = []
+    for path in sorted(out_dir.glob("*.json")):
+        record = json.loads(path.read_text())
+        if record.get("seed") != int(seed):
+            mismatched_cells.append(path.name)
+    if mismatched_cells:
+        examples = ", ".join(mismatched_cells[:3])
+        raise ValueError(
+            f"Existing result cells use a different seed ({examples}). "
+            "Use a fresh results directory before changing --seed."
+        )
+
+    manifest_path = out_dir.parent / "run_manifest.json"
+    if not manifest_path.exists():
+        return
+    manifest = json.loads(manifest_path.read_text())
+    manifest_seeds = {
+        run.get("seed")
+        for run in manifest.get("runs", {}).values()
+        if "seed" in run
+    }
+    if manifest_seeds and manifest_seeds != {int(seed)}:
+        raise ValueError(
+            "The existing run manifest uses a different seed. "
+            "Use a fresh results directory before changing --seed."
+        )
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--protocol", choices=list(PROTOCOLS), required=True)
-    ap.add_argument("--models", nargs="+", default=MODELS)
+    ap.add_argument("--models", nargs="+", choices=MODELS, default=MODELS)
     ap.add_argument("--subjects", nargs="+", default=SUBJECTS)
     sl = ap.add_mutually_exclusive_group()
     sl.add_argument("--sliding", dest="sliding", action="store_true")
@@ -97,8 +155,18 @@ def main() -> None:
     device = args.device or get_device()
     out_dir = Path(args.out)
     out_dir.mkdir(parents=True, exist_ok=True)
+    validate_resume_seed(out_dir, args.seed)
 
     data = load_all_subjects(args.subjects)
+    write_run_manifest(
+        out_dir,
+        protocol=args.protocol,
+        sliding=args.sliding,
+        models=list(args.models),
+        subjects=list(data),
+        seed=args.seed,
+        device=device,
+    )
     runner = PROTOCOLS[args.protocol]
     print(f"[run] protocol={args.protocol} sliding={args.sliding} device={device} "
           f"models={args.models} subjects={list(data.keys())}", flush=True)

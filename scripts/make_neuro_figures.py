@@ -1,9 +1,8 @@
 """Generate the remaining manuscript figures:
   1. fig_montage.png          - 15-channel 10-20 sensor layout
   2. training_curves.png      - all DL train/valid loss + valid acc vs epoch
-  3. fig_erds_timeseries.png  - MI-Rest modulation with trial-bootstrap uncertainty
-  4. fig_erd_ers_topomaps_summary.png - theta/mu/beta MI--Rest topographic maps
-  5. fig_erds_all_subjects.png - 8-30 Hz temporal modulation for every subject
+  3. fig_erds_timeseries.png  - original MI-Rest temporal ERD/ERS panel
+  4. fig_topomap_S02.png     - original S02 mu/beta topographic panel
 """
 
 from __future__ import annotations
@@ -298,24 +297,30 @@ def erd_ers_topographic_values(subject: str) -> np.ndarray:
 
 
 def erd_ers_topomaps() -> None:
-    """Create subject-level maps and a median-across-subjects summary."""
+    """Create the original submitted-paper S02 mu/beta topographic panel."""
     info = _info()
-    values = np.stack([erd_ers_topographic_values(subject) for subject in SUBJECTS])
-    np.save(REPORT / "erd_ers_topomap_values.npy", values)
+    subject = "S02"
+    subject_values = erd_ers_topographic_values(subject)
+    selected_bands = ERD_ERS_BANDS[1:]
+    selected_values = subject_values[1:]
+    np.save(REPORT / "erd_ers_topomap_values.npy", selected_values)
     rows = []
-    for subject, subject_values in zip(SUBJECTS, values):
-        for band, channel_values in zip(ERD_ERS_BANDS, subject_values):
-            rows.extend({"subject": subject, "band": band[0], "channel": channel, "percent_change": value}
-                        for channel, value in zip(CHANNELS, channel_values))
+    for band, channel_values in zip(selected_bands, selected_values):
+        rows.extend(
+            {
+                "subject": subject,
+                "band": band[0],
+                "channel": channel,
+                "percent_change": value,
+            }
+            for channel, value in zip(CHANNELS, channel_values)
+        )
     pd.DataFrame(rows).to_csv(REPORT / "erd_ers_topomap_values.csv", index=False)
 
-    median_values = np.median(values, axis=0)
-    # A robust shared scale keeps theta outliers from washing out mu and beta
-    # while preserving a common ERD/ERS interpretation across all three maps.
-    vmax = float(np.quantile(np.abs(values), 0.95))
-    fig, axes = plt.subplots(1, len(ERD_ERS_BANDS), figsize=(9.0, 3.4))
+    vmax = max(float(np.max(np.abs(selected_values))), 1e-6)
+    fig, axes = plt.subplots(1, len(selected_bands), figsize=(6.6, 3.5))
     image = None
-    for axis, (band, channel_values) in zip(axes, zip(ERD_ERS_BANDS, median_values)):
+    for axis, (band, channel_values) in zip(axes, zip(selected_bands, selected_values)):
         image, _ = mne.viz.plot_topomap(
             channel_values,
             info,
@@ -325,7 +330,7 @@ def erd_ers_topomaps() -> None:
             contours=4,
             vlim=(-vmax, vmax),
         )
-        axis.set_title(f"{band[0]}\nMI--Rest (%)", fontsize=10)
+        axis.set_title(f"{band[0]}\nMI vs. Rest", fontsize=10)
     fig.colorbar(
         image,
         ax=axes.tolist(),
@@ -333,33 +338,9 @@ def erd_ers_topomaps() -> None:
         pad=0.04,
         label="Relative power change (%)",
     )
-    fig.suptitle("Median MI--Rest Welch band-power maps across 10 subjects")
-    fig.subplots_adjust(left=0.03, right=0.90, top=0.78, bottom=0.06, wspace=0.30)
-    fig.savefig(REPORT / "fig_erd_ers_topomaps_summary.png", dpi=250, bbox_inches="tight")
-    plt.close(fig)
-
-    fig, axes = plt.subplots(len(SUBJECTS), len(ERD_ERS_BANDS), figsize=(8.8, 2.1 * len(SUBJECTS)))
-    for row_index, (subject, subject_values) in enumerate(zip(SUBJECTS, values)):
-        for column_index, (band, channel_values) in enumerate(zip(ERD_ERS_BANDS, subject_values)):
-            axis = axes[row_index, column_index]
-            image, _ = mne.viz.plot_topomap(
-                channel_values, info, axes=axis, show=False, cmap="RdBu_r", contours=3,
-                vlim=(-vmax, vmax),
-            )
-            if row_index == 0:
-                axis.set_title(band[0], fontsize=9)
-            if column_index == 0:
-                axis.set_ylabel(subject, rotation=0, labelpad=20, va="center")
-    fig.colorbar(
-        image,
-        ax=axes.ravel().tolist(),
-        fraction=0.02,
-        pad=0.025,
-        label="Relative power change (%)",
-    )
-    fig.suptitle("Subject-level MI--Rest Welch band-power maps")
-    fig.subplots_adjust(left=0.06, right=0.90, top=0.95, bottom=0.03, wspace=0.18, hspace=0.18)
-    fig.savefig(REPORT / "fig_erd_ers_topomaps_all_subjects.png", dpi=180, bbox_inches="tight")
+    fig.suptitle("Brain activity during MI vs. Rest EEG dataset for subject S02")
+    fig.subplots_adjust(left=0.03, right=0.88, top=0.77, bottom=0.08, wspace=0.28)
+    fig.savefig(REPORT / "fig_topomap_S02.png", dpi=250, bbox_inches="tight")
     plt.close(fig)
 
 
@@ -387,7 +368,6 @@ if __name__ == "__main__":
         print("erds..."); erds_timeseries(
             protocol=args.erds_protocol, sliding=args.erds_sliding, model=args.erds_model
         )
-        print("erds all subjects..."); erds_all_subjects()
     if not args.skip_training_curves:
         print("training curves (trains all deep models; use CUDA if possible)...")
         training_curves(

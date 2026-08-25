@@ -5,25 +5,24 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 INCLUDE_LOSO=false
-if [[ $# -gt 1 ]]; then
-  printf 'Usage: bash scripts/run_all.sh [--include-loso]\n' >&2
-  exit 2
-fi
-case "${1:-}" in
-  "") ;;
-  --include-loso) INCLUDE_LOSO=true ;;
-  -h|--help)
-    printf '%s\n' \
-      "Usage: bash scripts/run_all.sh [--include-loso]" \
-      "Runs the three within-subject protocols by default." \
-      "Pass --include-loso later to add the slower LOSO sweep."
-    exit 0
-    ;;
-  *)
-    printf 'Unknown option: %s\nUsage: bash scripts/run_all.sh [--include-loso]\n' "$1" >&2
-    exit 2
-    ;;
-esac
+FRESH=false
+for arg in "$@"; do
+  case "$arg" in
+    --include-loso) INCLUDE_LOSO=true ;;
+    --fresh) FRESH=true ;;
+    -h|--help)
+      printf '%s\n' \
+        "Usage: bash scripts/run_all.sh [--fresh] [--include-loso]" \
+        "--fresh removes only the configured results directory before training." \
+        "Pass --include-loso to add the slower LOSO sweep."
+      exit 0
+      ;;
+    *)
+      printf 'Unknown option: %s\nUsage: bash scripts/run_all.sh [--fresh] [--include-loso]\n' "$arg" >&2
+      exit 2
+      ;;
+  esac
+done
 
 # Work both from an already activated environment and from a fresh shell,
 # without assuming where Miniconda/Anaconda was installed.
@@ -37,17 +36,23 @@ if [[ "${CONDA_DEFAULT_ENV:-}" != "eeg-diffusion" ]]; then
   fi
 fi
 
-RUN="python -u scripts/run_benchmark.py"
+if [[ "$FRESH" == true ]]; then
+  bash scripts/reset_results.sh --yes
+fi
+
+RUN_SEED="${CLEI_SEED:-0}"
+RUN=(python -u scripts/run_benchmark.py --seed "$RUN_SEED")
+echo "[run] reproducibility seed=$RUN_SEED"
 
 echo "########## MAIN PROTOCOLS (sliding ON) ##########"
-$RUN --protocol within_split --sliding --save-weights
-$RUN --protocol within_cv    --sliding --save-weights
+"${RUN[@]}" --protocol within_split --sliding --save-weights
+"${RUN[@]}" --protocol within_cv    --sliding --save-weights
 echo "########## AUGMENTATION ABLATION (within-subject, sliding OFF) ##########"
-$RUN --protocol within_split --no-sliding --save-weights
+"${RUN[@]}" --protocol within_split --no-sliding --save-weights
 
 if [[ "$INCLUDE_LOSO" == true ]]; then
   echo "########## LOSO (no sliding-window, per user decision) ##########"
-  $RUN --protocol loso --no-sliding --save-weights
+  "${RUN[@]}" --protocol loso --no-sliding --save-weights
 else
   echo "########## LOSO DEFERRED (run with --include-loso later) ##########"
 fi

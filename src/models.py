@@ -1,4 +1,4 @@
-"""Model factory: six benchmarkable MI decoders.
+"""Model factory: five benchmarkable MI decoders.
 
 Deep models use braindecode + skorch (``EEGClassifier``) with a fixed-epoch
 cosine schedule and no early stopping. This avoids premature stopping on the
@@ -15,19 +15,12 @@ library defaults.
 
 from __future__ import annotations
 
-import os
 from dataclasses import dataclass
 
 import numpy as np
 import torch
 from braindecode import EEGClassifier
-from braindecode.models import (
-    Deep4Net,
-    EEGConformer,
-    EEGNet,
-    FBCNet,
-    ShallowFBCSPNet,
-)
+from braindecode.models import EEGConformer, EEGNet, FBCNet, ShallowFBCSPNet
 from pyriemann.estimation import Covariances
 from pyriemann.spatialfilters import CSP as RiemannCSP
 from sklearn.discriminant_analysis import LinearDiscriminantAnalysis
@@ -59,10 +52,6 @@ class DeepHParams:
 DEEP_HPARAMS: dict[str, DeepHParams] = {
     "EEGNet": DeepHParams(lr=6.25e-4, weight_decay=0.0),
     "ShallowConvNet": DeepHParams(lr=6.25e-4, weight_decay=0.0),
-    "DeepConvNet": DeepHParams(
-        lr=float(os.environ.get("CLEI_DEEPCONV_LR", "1e-3")),
-        weight_decay=float(os.environ.get("CLEI_DEEPCONV_WEIGHT_DECAY", "0")),
-    ),
     "EEGConformer": DeepHParams(lr=5e-5, weight_decay=0.0, drop_prob=0.7,
                                 betas=(0.9, 0.999)),
     "FBCNet": DeepHParams(lr=6.25e-4, weight_decay=0.0),
@@ -79,7 +68,6 @@ MODEL_REGISTRY: dict[str, dict[str, str | bool]] = {
     },
     "EEGNet": {"family": "compact CNN", "reference": "Lawhern et al. (2018)", "owns_filterbank": False},
     "ShallowConvNet": {"family": "band-power CNN", "reference": "Schirrmeister et al. (2017)", "owns_filterbank": False},
-    "DeepConvNet": {"family": "deep CNN", "reference": "Schirrmeister et al. (2017)", "owns_filterbank": False},
     "EEGConformer": {"family": "convolutional transformer", "reference": "Song et al. (2022)", "owns_filterbank": False},
     "FBCNet": {"family": "filter-bank MI CNN", "reference": "Mane et al. (2021)", "owns_filterbank": True},
 }
@@ -92,19 +80,6 @@ def model_owns_filterbank(name: str) -> bool:
     except KeyError as exc:
         raise ValueError(f"Unknown model: {name}") from exc
 
-# Braindecode scales these values automatically when Deep4Net receives fewer
-# than 441 samples. Declaring the resulting 251-sample configuration explicitly
-# keeps the effective architecture fixed and suppresses per-fold warnings.
-DEEP4_SHORT_WINDOW_KWARGS = {
-    "filter_time_length": 10,
-    "pool_time_length": 1,
-    "pool_time_stride": 1,
-    "filter_length_2": 5,
-    "filter_length_3": 5,
-    "filter_length_4": 5,
-}
-
-
 def _build_module(
     name: str, n_chans: int, n_times: int, hparams: DeepHParams | None = None
 ) -> torch.nn.Module:
@@ -114,15 +89,6 @@ def _build_module(
     if name == "ShallowConvNet":
         return ShallowFBCSPNet(
             n_chans=n_chans, n_outputs=2, n_times=n_times, final_conv_length="auto"
-        )
-    if name == "DeepConvNet":
-        short_window_kwargs = DEEP4_SHORT_WINDOW_KWARGS if n_times < 441 else {}
-        return Deep4Net(
-            n_chans=n_chans,
-            n_outputs=2,
-            n_times=n_times,
-            final_conv_length="auto",
-            **short_window_kwargs,
         )
     if name == "EEGConformer":
         hp = hparams or DEEP_HPARAMS[name]

@@ -5,7 +5,6 @@ from __future__ import annotations
 import numpy as np
 import pytest
 import torch
-import warnings
 
 import src.evaluation as evaluation
 from src.augmentation import AUGMENTATION_REGISTRY, prepare_deep_training_inputs
@@ -216,30 +215,15 @@ def test_deep_no_sliding_uses_one_center_window(monkeypatch: pytest.MonkeyPatch)
     }
 
 
-def test_deepconvnet_short_window_is_explicit_and_warning_free() -> None:
-    """The 251-sample Deep4Net must not rely on runtime auto-scaling."""
-    with warnings.catch_warnings(record=True) as caught:
-        model = _build_module("DeepConvNet", n_chans=15, n_times=251)
-    assert not caught
-    assert model.filter_time_length == 10
-    assert model.pool_time_length == 1
-    assert model.pool_time_stride == 1
-    assert model.filter_length_2 == 5
-    assert model.filter_length_3 == 5
-    assert model.filter_length_4 == 5
-    assert sum(p.numel() for p in model.parameters() if p.requires_grad) == 233_652
-
-
 def test_model_registry_marks_only_fbcnet_as_owner_of_filterbank() -> None:
     assert model_owns_filterbank("FBCNet")
     assert not model_owns_filterbank("EEGNet")
     assert not model_owns_filterbank("CSP+LDA")
 
 
-def test_six_model_roster_keeps_fbcnet_and_excludes_eeginceptionmi() -> None:
+def test_five_model_roster_matches_the_public_framework() -> None:
     expected_models = [
-        "CSP+LDA", "EEGNet", "ShallowConvNet", "DeepConvNet",
-        "EEGConformer", "FBCNet",
+        "CSP+LDA", "FBCNet", "EEGNet", "ShallowConvNet", "EEGConformer",
     ]
     expected_deep_models = expected_models[1:]
     assert MODELS == expected_models

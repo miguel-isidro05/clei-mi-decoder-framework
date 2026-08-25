@@ -40,6 +40,7 @@ class FoldResult:
     y_true: np.ndarray = field(repr=False)
     y_pred: np.ndarray = field(repr=False)
     y_score: np.ndarray | None = field(default=None, repr=False)
+    fold_metrics: list[dict[str, float]] | None = field(default=None, repr=False)
 
 
 def _predict_score_or_none(clf, x: np.ndarray) -> np.ndarray | None:
@@ -215,7 +216,7 @@ def run_within_session_cv(
     for subj in targets:
         sd = data[subj]
         skf = StratifiedKFold(n_splits=n_folds, shuffle=True, random_state=seed)
-        y_true_all, y_pred_all = [], []
+        y_true_all, y_pred_all, fold_metrics = [], [], []
         for fold, (tr, te) in enumerate(skf.split(sd.x, sd.y)):
             y_true, y_pred, y_score = _unpack_prediction(fit_predict(
                 model_name, sd.x[tr], sd.y[tr], sd.x[te], sd.y[te],
@@ -224,6 +225,7 @@ def run_within_session_cv(
             ))
             y_true_all.append(y_true)
             y_pred_all.append(y_pred)
+            fold_metrics.append(compute_metrics(y_true, y_pred, y_score))
             if fold == 0:
                 y_score_all = []
             y_score_all.append(y_score)
@@ -231,7 +233,16 @@ def run_within_session_cv(
         yp = np.concatenate(y_pred_all)
         ys = None if any(s is None for s in y_score_all) else np.concatenate(y_score_all)
         results.append(
-            FoldResult(model_name, "within_cv", subj, compute_metrics(yt, yp, ys), yt, yp, ys)
+            FoldResult(
+                model_name,
+                "within_cv",
+                subj,
+                compute_metrics(yt, yp, ys),
+                yt,
+                yp,
+                ys,
+                fold_metrics,
+            )
         )
     return results
 
