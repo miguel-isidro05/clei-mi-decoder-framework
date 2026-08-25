@@ -1,4 +1,4 @@
-"""Model factory: seven benchmarkable MI decoders.
+"""Model factory: six benchmarkable MI decoders.
 
 Deep models use braindecode + skorch (``EEGClassifier``) with a fixed-epoch
 cosine schedule and no early stopping. This avoids premature stopping on the
@@ -24,7 +24,6 @@ from braindecode import EEGClassifier
 from braindecode.models import (
     Deep4Net,
     EEGConformer,
-    EEGInceptionMI,
     EEGNet,
     FBCNet,
     ShallowFBCSPNet,
@@ -66,7 +65,6 @@ DEEP_HPARAMS: dict[str, DeepHParams] = {
     ),
     "EEGConformer": DeepHParams(lr=5e-5, weight_decay=0.0, drop_prob=0.7,
                                 betas=(0.9, 0.999)),
-    "EEGInceptionMI": DeepHParams(lr=6.25e-4, weight_decay=0.0),
     "FBCNet": DeepHParams(lr=6.25e-4, weight_decay=0.0),
 }
 
@@ -83,7 +81,6 @@ MODEL_REGISTRY: dict[str, dict[str, str | bool]] = {
     "ShallowConvNet": {"family": "band-power CNN", "reference": "Schirrmeister et al. (2017)", "owns_filterbank": False},
     "DeepConvNet": {"family": "deep CNN", "reference": "Schirrmeister et al. (2017)", "owns_filterbank": False},
     "EEGConformer": {"family": "convolutional transformer", "reference": "Song et al. (2022)", "owns_filterbank": False},
-    "EEGInceptionMI": {"family": "multi-scale MI CNN", "reference": "Zhang et al. (2021)", "owns_filterbank": False},
     "FBCNet": {"family": "filter-bank MI CNN", "reference": "Mane et al. (2021)", "owns_filterbank": True},
 }
 
@@ -131,14 +128,6 @@ def _build_module(
         hp = hparams or DEEP_HPARAMS[name]
         return EEGConformer(
             n_chans=n_chans, n_outputs=2, n_times=n_times, drop_prob=hp.drop_prob
-        )
-    if name == "EEGInceptionMI":
-        return EEGInceptionMI(
-            n_chans=n_chans,
-            n_outputs=2,
-            n_times=n_times,
-            sfreq=SFREQ,
-            input_window_seconds=n_times / SFREQ,
         )
     if name == "FBCNet":
         return FBCNet(

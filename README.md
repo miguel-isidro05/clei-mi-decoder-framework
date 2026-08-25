@@ -15,7 +15,6 @@ release.
 | Power CNN | ShallowConvNet | Braindecode |
 | Deep CNN | DeepConvNet | Braindecode (`Deep4Net`) |
 | Transformer | EEGConformer | Braindecode |
-| Multi-scale Inception | EEGInceptionMI | Braindecode |
 | Filter-bank CNN | FBCNet | Braindecode |
 
 The model family selection follows the [Braindecode model
@@ -77,8 +76,8 @@ python scripts/profile_models.py
 
 `run_all.sh` is resumable: by default it runs the three within-subject
 protocols (within-split with and without sliding windows, and within-CV with
-sliding windows), for 210 model/subject/protocol cells. Pass `--include-loso`
-later to add the 70 LOSO cells. Completed per-cell JSON files are skipped. Do
+sliding windows), for 180 model/subject/protocol cells. Pass `--include-loso`
+later to add the 60 LOSO cells. Completed per-cell JSON files are skipped. Do
 not reuse a results directory that contains a different roster, dataset version,
 seed or software environment. To check a GPU installation before launching the
 full run:
@@ -120,13 +119,13 @@ FBCNet's internal filter-bank path.
 ```text
 src/
   augmentation.py      registered training-only augmentation techniques
-  config.py            data paths, seed, channels and seven-model roster
+  config.py            data paths, seed, channels and six-model roster
   preprocessing.py     loading, leakage-safe transformations and splits
   models.py            Braindecode / CSP+LDA model factories
   evaluation.py        held-out 70/30, within-session CV and LOSO protocols
 scripts/
   run_benchmark.py     resumable per-cell evaluator
-  run_all.sh           full seven-model CUDA sweep
+  run_all.sh           full six-model CUDA sweep
   make_report.py       test-prediction tables, statistics and figures
   make_neuro_figures.py ERD/ERS maps and optimization trajectories
 tests/                  protocol invariants without full training

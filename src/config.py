@@ -63,19 +63,18 @@ RESULTS_DIR: Path = (
 # --- Model roster -----------------------------------------------------------
 # The framework spans the common MI decoder families without treating any model
 # as a proposed contribution: classical spatial filtering, compact/deep CNNs,
-# a transformer, multi-scale Inception, and a filter-bank CNN.
+# a transformer, and a filter-bank CNN.
 MODELS: list[str] = [
     "CSP+LDA",        # classical baseline (pyriemann, MOABB recipe)
     "EEGNet",         # compact CNN
     "ShallowConvNet", # shallow CNN (braindecode standard)
     "DeepConvNet",    # deep CNN (braindecode Deep4Net)
     "EEGConformer",   # convolutional transformer
-    "EEGInceptionMI", # multi-scale CNN designed for motor imagery
     "FBCNet",         # filter-bank CNN designed for motor imagery
 ]
 DEEP_MODELS: list[str] = [
     "EEGNet", "ShallowConvNet", "DeepConvNet", "EEGConformer",
-    "EEGInceptionMI", "FBCNet",
+    "FBCNet",
 ]
 
 # FBCNet owns its filter-bank front end. These bands are passed to the model

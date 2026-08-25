@@ -10,7 +10,8 @@ import warnings
 import src.evaluation as evaluation
 from src.augmentation import AUGMENTATION_REGISTRY, prepare_deep_training_inputs
 from src.data import SubjectData
-from src.models import _build_module, model_owns_filterbank
+from src.config import DEEP_MODELS, MODELS
+from src.models import DEEP_HPARAMS, MODEL_REGISTRY, _build_module, model_owns_filterbank
 from src.preprocessing import (
     build_overlapping_windows,
     center_crop,
@@ -235,8 +236,19 @@ def test_model_registry_marks_only_fbcnet_as_owner_of_filterbank() -> None:
     assert not model_owns_filterbank("CSP+LDA")
 
 
-@pytest.mark.parametrize("name", ["EEGInceptionMI", "FBCNet"])
-def test_added_braindecode_models_accept_low_cost_input(name: str) -> None:
-    model = _build_module(name, n_chans=15, n_times=251)
+def test_six_model_roster_keeps_fbcnet_and_excludes_eeginceptionmi() -> None:
+    expected_models = [
+        "CSP+LDA", "EEGNet", "ShallowConvNet", "DeepConvNet",
+        "EEGConformer", "FBCNet",
+    ]
+    expected_deep_models = expected_models[1:]
+    assert MODELS == expected_models
+    assert DEEP_MODELS == expected_deep_models
+    assert set(DEEP_HPARAMS) == set(expected_deep_models)
+    assert set(MODEL_REGISTRY) == set(expected_models)
+
+
+def test_fbcnet_accepts_low_cost_input() -> None:
+    model = _build_module("FBCNet", n_chans=15, n_times=251)
     output = model(torch.zeros((2, 15, 251), dtype=torch.float32))
     assert tuple(output.shape) == (2, 2)
