@@ -61,8 +61,11 @@ export CLEI_DATA_DIR="/absolute/path/to/Database-MIOpenBCI-main"
 # A fresh directory is mandatory when changing the decoder roster or hardware.
 export CLEI_RESULTS_DIR="$PWD/results/run_cuda_seed0"
 
-# Full, resumable seven-decoder run. CUDA is selected automatically.
+# Default, resumable within-subject run (three protocols; CUDA is selected automatically).
 bash scripts/run_all.sh
+
+# Run the slower LOSO sweep only after reviewing the within-subject results.
+bash scripts/run_all.sh --include-loso
 
 # Tables are based on held-out test predictions only; then generate figures.
 python scripts/make_report.py
@@ -72,8 +75,11 @@ python scripts/make_neuro_figures.py --curves-only \
 python scripts/profile_models.py
 ```
 
-`run_all.sh` is resumable: completed per-cell JSON files are skipped. Do not
-reuse a results directory that contains a different roster, dataset version,
+`run_all.sh` is resumable: by default it runs the three within-subject
+protocols (within-split with and without sliding windows, and within-CV with
+sliding windows), for 210 model/subject/protocol cells. Pass `--include-loso`
+later to add the 70 LOSO cells. Completed per-cell JSON files are skipped. Do
+not reuse a results directory that contains a different roster, dataset version,
 seed or software environment. To check a GPU installation before launching the
 full run:
 
